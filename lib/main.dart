@@ -24,8 +24,35 @@ void main() async {
   );
 }
 
-class FitCycleApp extends StatelessWidget {
+class FitCycleApp extends StatefulWidget {
   const FitCycleApp({super.key});
+
+  @override
+  State<FitCycleApp> createState() => _FitCycleAppState();
+}
+
+class _FitCycleAppState extends State<FitCycleApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // 从后台切换回前台时，主动触发跨天轮转与打卡检查
+      if (mounted) {
+        context.read<CycleProvider>().checkRollover();
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

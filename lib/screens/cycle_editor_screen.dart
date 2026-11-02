@@ -261,7 +261,7 @@ class _CycleEditorScreenState extends State<CycleEditorScreen> {
                         ),
                         SizedBox(height: 2),
                         Text(
-                          '每日凌晨自动推进至下一天计划',
+                          '每日凌晨自动记录上一日并推进新计划',
                           style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
                         ),
                       ],

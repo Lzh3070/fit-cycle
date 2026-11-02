@@ -140,6 +140,12 @@ class _CycleCalendarScreenState extends State<CycleCalendarScreen> {
           hasRecord: true,
         );
       } else {
+        // 过去但未打卡：通过相对于今天的负数天数差，反推当天对应安排的循环计划
+        final diffDays = target.difference(today).inDays;
+        final len = cycle.days.length;
+        final projectedIndex = ((cycle.currentIndex + diffDays) % len + len) % len;
+        final projectedDay = cycle.days[projectedIndex];
+
         return CalendarDayItem(
           date: target,
           isCurrentMonth: isCurrentMonth,
@@ -147,8 +153,10 @@ class _CycleCalendarScreenState extends State<CycleCalendarScreen> {
           isPast: true,
           isFuture: false,
           isCompleted: false,
-          isRest: false,
-          title: '未打卡记录',
+          isRest: projectedDay.isRest,
+          title: projectedDay.title,
+          notes: projectedDay.notes,
+          cycleIndex: projectedIndex,
           hasRecord: false,
         );
       }
@@ -518,14 +526,72 @@ class _CycleCalendarScreenState extends State<CycleCalendarScreen> {
                       ],
                     ),
                   ] else if (selectedDayInfo.isPast) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      selectedDayInfo.isCompleted ? '已打卡' : '未打卡',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: selectedDayInfo.isCompleted ? const Color(0xFF34D399) : const Color(0xFF64748B),
-                        fontWeight: FontWeight.w500,
-                      ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              selectedDayInfo.isCompleted
+                                  ? Icons.check_circle_rounded
+                                  : Icons.radio_button_unchecked,
+                              size: 16,
+                              color: selectedDayInfo.isCompleted
+                                  ? const Color(0xFF34D399)
+                                  : const Color(0xFF64748B),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              selectedDayInfo.isCompleted ? '已打卡' : '未打卡',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: selectedDayInfo.isCompleted
+                                    ? const Color(0xFF34D399)
+                                    : const Color(0xFF94A3B8),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (selectedDayInfo.isCompleted)
+                          OutlinedButton(
+                            onPressed: () {
+                              final dateStr = DateFormat('yyyy-MM-dd').format(selectedDayInfo.date);
+                              provider.removeRecordForDate(dateStr);
+                              AppToast.info(context, '已撤销该日打卡');
+                            },
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: Color(0xFF475569)),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text('撤销', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+                          )
+                        else
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              final dateStr = DateFormat('yyyy-MM-dd').format(selectedDayInfo.date);
+                              provider.recordPastDay(
+                                dateStr: dateStr,
+                                title: selectedDayInfo.title,
+                                isRest: selectedDayInfo.isRest,
+                                dayIndex: selectedDayInfo.cycleIndex,
+                              );
+                              AppToast.success(context, '已补记 ${DateFormat('M月d日').format(selectedDayInfo.date)} 打卡');
+                            },
+                            icon: const Icon(Icons.check, size: 14, color: Colors.white),
+                            label: const Text('补打卡', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF10B981),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              elevation: 0,
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ],
@@ -640,15 +706,29 @@ class _CalendarCell extends StatelessWidget {
         );
       } else if (item.title != '未打卡记录' && item.title != '未配置循环') {
         final shortTitle = item.title.length > 2 ? item.title.substring(0, 2) : item.title;
+        final isPastUncompleted = item.isPast && !item.isCompleted;
+
+        final Color bgColor = item.isCompleted
+            ? const Color(0xFF064E3B)
+            : (isPastUncompleted
+                ? const Color(0xFF1E293B)
+                : const Color(0xFF064E3B).withValues(alpha: 0.5));
+
+        final Color borderColor = item.isCompleted
+            ? const Color(0xFF10B981)
+            : (isPastUncompleted ? const Color(0xFF334155) : Colors.transparent);
+
+        final Color textColor = item.isCompleted
+            ? const Color(0xFF34D399)
+            : (isPastUncompleted ? const Color(0xFF94A3B8) : const Color(0xFF6EE7B7));
+
         statusBadge = Container(
           padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
           decoration: BoxDecoration(
-            color: item.isCompleted
-                ? const Color(0xFF064E3B)
-                : const Color(0xFF064E3B).withValues(alpha: 0.5),
+            color: bgColor,
             borderRadius: BorderRadius.circular(4),
             border: Border.all(
-              color: item.isCompleted ? const Color(0xFF10B981) : Colors.transparent,
+              color: borderColor,
               width: 0.6,
             ),
           ),
@@ -657,7 +737,7 @@ class _CalendarCell extends StatelessWidget {
             style: TextStyle(
               fontSize: 9,
               fontWeight: FontWeight.w700,
-              color: item.isCompleted ? const Color(0xFF34D399) : const Color(0xFF6EE7B7),
+              color: textColor,
               height: 1.1,
             ),
             maxLines: 1,

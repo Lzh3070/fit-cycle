@@ -99,7 +99,7 @@ class FitCycleWidgetProvider : AppWidgetProvider() {
 
                 // 顶部微标签：去掉“-已练完”，保持简洁干净
                 if (isRest) {
-                    setTextViewText(R.id.widget_day_label, "今日状态 · 恢复休整")
+                    setTextViewText(R.id.widget_day_label, "今日休息")
                     setTextColor(R.id.widget_day_label, android.graphics.Color.parseColor("#94A3B8"))
                     setInt(R.id.widget_progress, "setBackgroundResource", if (isCompleted) R.drawable.widget_completed_badge_bg else R.drawable.widget_rest_badge_bg)
                     setTextColor(R.id.widget_progress, android.graphics.Color.parseColor(if (isCompleted) "#FFFFFF" else "#A5B4FC"))
